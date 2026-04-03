@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CampusBrain AI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gradient-to-b from-gray-700 to-black min-h-screen flex items-center justify-center text-white">
+
+<div class="w-full max-w-xl p-6">
+
+  <!-- Login -->
+  <div id="loginPage" class="space-y-4">
+    <h1 class="text-3xl font-semibold text-center">CampusBrain AI</h1>
+    <p class="text-center text-gray-300">Login to continue</p>
+
+    <input type="text" id="username" placeholder="Enter your name"
+      class="w-full p-3 rounded-lg bg-white/10 outline-none">
+
+    <button onclick="login()" class="w-full bg-white text-black py-2 rounded-lg">
+      Continue
+    </button>
+  </div>
+
+  <!-- Chat UI -->
+  <div id="chatUI" class="hidden flex flex-col h-[80vh]">
+
+    <!-- Header -->
+    <div class="mb-5">
+      <h2 class="text-4xl font-bold "> Welcome <span id="userNameDisplay"></span> 👋</h2>
+    </div>
+    <!-- Chat Area -->
+    <div id="chatBox" class="flex-1 overflow-y-auto space-y-3 mb-4">
+      <div class="bg-white/10 p-3 rounded-lg w-fit">
+        Ask me anything about campus 😊
+      </div>
+    </div>
+
+    <!-- Unified Input Bar -->
+    <div class="flex items-center gap-3 bg-white/10 px-3 py-2 rounded-full w-full">
+      <!-- Upload -->
+      <button onclick="triggerFileUpload()" class="text-lg px-2">📎</button>
+      <input type="file" id="pdfUpload" class="hidden">
+
+      <!-- Input -->
+      <input id="userInput" type="text" placeholder="Ask anything..."
+        class="flex-1 bg-transparent outline-none text-sm px-2">
+
+      <!-- Voice -->
+      <button onclick="startListening()" class="px-2">🎤</button>
+
+      <!-- Send (plus style) -->
+      <button onclick="sendMessage()" class="bg-white text-black px-3 py-1 rounded-full text-sm">+</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const API_URL = "https://campusbrain-backend.onrender.com/chat";
+function login() {
+  const name = document.getElementById("username").value.trim();
+  if (!name) return;
+
+  document.getElementById("loginPage").classList.add("hidden");
+  document.getElementById("chatUI").classList.remove("hidden");
+  document.getElementById("userNameDisplay").innerText = name;
+}
+
+async function sendMessage() {
+  const input = document.getElementById("userInput");
+  const chatBox = document.getElementById("chatBox");
+  const message = input.value.trim();
+
+  if (!message) return;
+
+  const userMsg = document.createElement("div");
+  userMsg.className = "bg-white text-black p-2 rounded-lg w-fit ml-auto";
+  userMsg.innerText = message;
+  chatBox.appendChild(userMsg);
+
+  input.value = "";
+
+  const loading = document.createElement("div");
+  loading.className = "bg-white/10 p-2 rounded-lg w-fit";
+  loading.innerText = "...";
+  chatBox.appendChild(loading);
+
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message })
+    });
+
+    const data = await res.json();
+
+    loading.remove();
+
+    const botMsg = document.createElement("div");
+    botMsg.className = "bg-white/10 p-2 rounded-lg w-fit";
+    botMsg.innerText = data.reply || "No response";
+    chatBox.appendChild(botMsg);
+
+  } catch (err) {
+    loading.innerText = "Error connecting to AI";
+  }
+
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+function startListening() {
+  const recognition = new webkitSpeechRecognition();
+  recognition.lang = "hi-IN";
+  recognition.start();
+
+  recognition.onresult = function(event) {
+    document.getElementById("userInput").value =
+      event.results[0][0].transcript;
+  };
+}
+
+function triggerFileUpload() {
+  document.getElementById("pdfUpload").click();
+}
+
+document.getElementById("pdfUpload").addEventListener("change", async function() {
+  const file = this.files[0];
+  if (!file) return;
+
+  const formData = new FormData();
+  formData.append("pdf", file);
+
+  const res = await fetch("https://campusbrain-backend.onrender.com/upload", {
+    method: "POST",
+    body: formData
+  });
+
+  const data = await res.json();
+
+  const chatBox = document.getElementById("chatBox");
+  const fileMsg = document.createElement("div");
+  fileMsg.className = "bg-white/10 p-2 rounded-lg w-fit";
+  fileMsg.innerText = data.message;
+  chatBox.appendChild(fileMsg);
+});
+</script>
+
+</body>
+</html>
